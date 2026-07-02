@@ -26,8 +26,10 @@ logger = logging.getLogger(__name__)
 
 # ── 常量 ────────────────────────────────────────────────
 ID_RE = re.compile(r"^[a-z0-9_]{1,40}$")
-RULE_TYPES = {"strategy", "signal", "price", "market", "ladder"}
+RULE_TYPES = {"strategy", "signal", "price", "market", "ladder", "sector"}
 SCOPES = {"symbols", "all", "sector"}
+# sector 规则: 板块维度
+SECTOR_DIMENSIONS = {"concept", "industry"}
 LOGICS = {"and", "or"}
 DIRECTIONS = {"entry", "exit", "both"}
 SEVERITIES = {"info", "warn", "critical"}
@@ -120,6 +122,16 @@ def validate(rule: dict) -> None:
         thr = rule.get("threshold")
         if not isinstance(thr, (int, float)) or thr < 0:
             raise ValueError("threshold 必须是非负数字 (封单 ≤ 此值时报警)")
+    elif rule.get("type") == "sector":
+        # 板块异动: 需 dimension + threshold (5分钟涨速, 小数), 不用 conditions
+        if rule.get("dimension", "concept") not in SECTOR_DIMENSIONS:
+            raise ValueError(f"dimension 必须是 {SECTOR_DIMENSIONS} 之一")
+        thr = rule.get("threshold")
+        if not isinstance(thr, (int, float)) or thr <= 0:
+            raise ValueError("threshold 必须是正数 (板块 5 分钟涨速 ≥ 此值时报警, 如 0.01 = 1%)")
+        min_lu = rule.get("min_limit_up", 0)
+        if not isinstance(min_lu, int) or min_lu < 0:
+            raise ValueError("min_limit_up 必须是非负整数")
     else:
         # 信号/价格/市场类型: 需要 conditions
         conds = rule.get("conditions")
@@ -168,6 +180,9 @@ def normalize(rule: dict) -> dict:
     r = dict(rule)
     r.setdefault("enabled", True)
     r.setdefault("scope", "symbols")
+    # 板块异动规则作用于板块聚合值, 个股 scope 无意义, 统一置 all
+    if r.get("type") == "sector":
+        r["scope"] = "all"
     r.setdefault("symbols", [])
     r.setdefault("sector", None)
     r.setdefault("strategy_id", None)
@@ -177,6 +192,9 @@ def normalize(rule: dict) -> dict:
     # ladder 专属默认字段
     r.setdefault("metric", "sealed_vol")
     r.setdefault("threshold", 0)
+    # sector 专属默认字段
+    r.setdefault("dimension", "concept")
+    r.setdefault("min_limit_up", 0)
     r.setdefault("logic", "and")
     r.setdefault("cooldown_seconds", 3600)
     r.setdefault("severity", "info")

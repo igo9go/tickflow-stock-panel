@@ -322,6 +322,10 @@ class MonitorRuleEngine:
         # 本轮 evaluate() 产出的策略选股结果: strategy_id → {rows, total, as_of}
         # 供策略页实时回显复用 (/api/screener/cached 端点直接读取此内存结果), 避免重跑
         self._latest_strategy_results: dict[str, dict] = {}
+        # 板块热度快照: dimension → 聚合行列表 (含 delta_5m), 由 quote_service 每轮注入
+        self._sector_heat: dict[str, list[dict]] = {}
+        # 板块成分解析器: (dimension, sector) → set[symbol], 供 scope=sector 过滤
+        self._sector_resolver: Callable[[str, str], set] | None = None
 
     def set_strategy_engine(self, engine) -> None:
         """注入 StrategyEngine, type=strategy 规则据此跑选股。"""
@@ -339,6 +343,25 @@ class MonitorRuleEngine:
         为 None 时 filter_history 策略退回到跳过逻辑 (不破坏无历史场景)。
         """
         self._history_loader = fn
+
+    def set_sector_heat(self, heat: dict[str, list[dict]]) -> None:
+        """注入本轮板块热度快照 (quote_service 在 evaluate 前调用)。"""
+        self._sector_heat = heat or {}
+
+    def set_sector_resolver(self, fn: Callable[[str, str], set] | None) -> None:
+        """注入板块成分解析器: (dimension, sector) → set[symbol]。
+
+        供 scope=sector 的个股规则把评估范围限定到板块成分内。
+        """
+        self._sector_resolver = fn
+
+    def sector_dimensions_in_use(self) -> set[str]:
+        """返回已启用 sector 规则用到的维度集合 (供 quote_service 决定聚合哪些维度)。"""
+        return {
+            r.get("dimension", "concept")
+            for r in list(self._rules.values())
+            if r.get("enabled", True) and r.get("type") == "sector"
+        }
 
     def set_name_map(self, name_map: dict[str, str]) -> None:
         """注入 symbol → 股票名 映射, 用于在告警事件里回填 name 字段。
@@ -448,6 +471,9 @@ class MonitorRuleEngine:
         elif rtype == "ladder":
             # 连板梯队封单监控: 独立处理 (需带预警封单值, 走专属 message)
             return self._evaluate_ladder(scoped, rule, now)
+        elif rtype == "sector":
+            # 板块异动: 作用于板块聚合快照而非个股行, 独立处理
+            return self._evaluate_sector(rule, now)
         else:
             # signal / price / market: 通用条件匹配
             for sym, name, price, pct, hit_sigs in self._match_conditions(scoped, rule):
@@ -513,8 +539,7 @@ class MonitorRuleEngine:
 
         return events
 
-    @staticmethod
-    def _apply_scope(df: pl.DataFrame, rule: dict) -> pl.DataFrame:
+    def _apply_scope(self, df: pl.DataFrame, rule: dict) -> pl.DataFrame:
         """按 scope 过滤 DataFrame。"""
         scope = rule.get("scope", "symbols")
         if scope == "all":
@@ -525,9 +550,18 @@ class MonitorRuleEngine:
                 return df.head(0)
             return df.filter(pl.col("symbol").is_in(syms))
         if scope == "sector":
-            # sector 过滤: 需 df 含板块列 (后续接入 ext_data JOIN)
-            # 当前先返回全量, sector 精确过滤第二步完善
-            return df
+            # 板块成分过滤: 通过注入的 resolver 查成分 (来自 ths 概念/行业扩展表)
+            sector = rule.get("sector") or ""
+            if not sector or self._sector_resolver is None:
+                return df  # 未配置板块名或映射未就绪: 退化为全市场 (保持旧行为)
+            try:
+                members = self._sector_resolver(rule.get("dimension", "concept"), sector)
+            except Exception as e:  # noqa: BLE001
+                logger.debug("板块成分解析失败 (%s): %s", sector, e)
+                return df
+            if not members:
+                return df.head(0)  # 板块名无成分: 空结果 (避免误报全市场)
+            return df.filter(pl.col("symbol").is_in(list(members)))
         return df
 
     def _match_strategy(
@@ -788,6 +822,77 @@ class MonitorRuleEngine:
                 "sealed_value": sealed_value,   # 预警封单量/额 (飞书+记录展示)
                 "sealed_metric": metric,
             })
+        return events
+
+    def _evaluate_sector(self, rule: dict, now: float) -> list[dict]:
+        """评估板块异动规则 — 基于注入的板块热度快照。
+
+        命中条件: 板块 5 分钟涨速 (delta_5m) ≥ threshold, 且板块内涨停数
+        ≥ min_limit_up (0=不限)。rule.sector 非空时只盯该板块。
+        cooldown 键: (rule_id, 板块名)。
+        """
+        dimension = rule.get("dimension", "concept")
+        heat_rows = self._sector_heat.get(dimension) or []
+        if not heat_rows:
+            return []  # 快照未注入 (映射未拉取/无 sector 规则轮) → 安全降级
+
+        threshold = float(rule.get("threshold") or 0)
+        min_limit_up = int(rule.get("min_limit_up") or 0)
+        only_sector = (rule.get("sector") or "").strip()
+        cooldown = rule.get("cooldown_seconds", 600)
+        severity = rule.get("severity", "warn")
+        dim_label = "概念" if dimension == "concept" else "行业"
+
+        events: list[dict] = []
+        for row in heat_rows:
+            sector = row.get("sector") or ""
+            if only_sector and sector != only_sector:
+                continue
+            delta = row.get("delta_5m")
+            if delta is None or delta < threshold:
+                continue
+            if min_limit_up and int(row.get("limit_up") or 0) < min_limit_up:
+                continue
+
+            key = (rule["id"], sector)
+            last = self._last_fire.get(key)
+            if last is not None and (now - last) < cooldown:
+                continue
+            self._last_fire[key] = now
+
+            top = row.get("top") or []
+            top_text = "、".join(str(t.get("name") or t.get("symbol")) for t in top[:3])
+            avg_pct = row.get("avg_pct")
+            avg_text = f"{avg_pct * 100:+.1f}%" if avg_pct is not None else "--"
+            message = (
+                f"{dim_label}「{sector}」5分钟拉升 {delta * 100:+.2f}% · "
+                f"日内 {avg_text} · 涨停 {int(row.get('limit_up') or 0)} 家"
+                + (f" · 领涨: {top_text}" if top_text else "")
+            )
+            events.append({
+                "ts": int(now * 1000),
+                "rule_id": rule["id"],
+                "rule_name": rule.get("name", ""),
+                "source": "sector",
+                "type": "sector_move",
+                "symbol": "",           # 板块级事件, 无个股
+                "name": sector,
+                "message": message,
+                "price": None,
+                "change_pct": avg_pct,
+                "signals": [],
+                "severity": severity,
+                "conditions": [],
+                "logic": "and",
+                "sector": sector,
+                "dimension": dimension,
+                "delta_5m": delta,
+            })
+            if self._alert_handler:
+                try:
+                    self._alert_handler(events[-1])
+                except Exception as e:  # noqa: BLE001
+                    logger.warning("alert handler failed: %s", e)
         return events
 
     def _default_message(self, rule: dict, ev_type: str = "", sym: str = "",

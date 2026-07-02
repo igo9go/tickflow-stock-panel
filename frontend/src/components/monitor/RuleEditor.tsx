@@ -20,6 +20,7 @@ interface Props {
 
 const TYPE_DEFAULT_NAME: Record<string, string> = {
   signal: '个股信号监控', price: '价格监控', market: '市场异动监控', strategy: '策略监控',
+  sector: '板块异动监控',
 }
 
 const emptyRule = (preset?: Partial<MonitorRule>): MonitorRule => ({
@@ -74,6 +75,11 @@ export function RuleEditor({ rule, preset, simple, onClose, onSaved }: Props) {
       }
       if (d.type === 'strategy') {
         if (!d.strategy_id) throw new Error('策略监控必须选择一个策略')
+      } else if (d.type === 'sector') {
+        // 板块异动: 只需涨速阈值, 不用个股条件; scope 后端强制 all
+        if (!d.threshold || d.threshold <= 0) throw new Error('请填写 5 分钟涨速阈值 (大于 0)')
+        d.scope = 'all'
+        d.conditions = []
       } else {
         if (d.conditions.length === 0) throw new Error('至少选择一个触发条件')
         for (const c of d.conditions) {
@@ -81,7 +87,7 @@ export function RuleEditor({ rule, preset, simple, onClose, onSaved }: Props) {
           if (c.op !== 'truth' && (c.value === null || c.value === undefined)) throw new Error('阈值条件需要数值')
         }
       }
-      if (d.scope === 'symbols' && d.symbols.length === 0) throw new Error('请选择至少一只股票')
+      if (d.type !== 'sector' && d.scope === 'symbols' && d.symbols.length === 0) throw new Error('请选择至少一只股票')
       return api.monitorRuleSave(d)
     },
     onSuccess: () => {
@@ -224,7 +230,8 @@ export function RuleEditor({ rule, preset, simple, onClose, onSaved }: Props) {
         </label>
       </div>
 
-      {/* 作用范围 */}
+      {/* 作用范围 (sector 类型作用于板块聚合, 不需要个股范围) */}
+      {draft.type !== 'sector' && (
       <div className="space-y-2">
         <span className="text-[11px] text-muted">作用范围</span>
         <div className="flex items-center gap-2">
@@ -263,12 +270,32 @@ export function RuleEditor({ rule, preset, simple, onClose, onSaved }: Props) {
             </div>
           )}
           {draft.scope === 'all' && <span className="text-[11px] text-muted">对全市场所有股票生效</span>}
-          {draft.scope === 'sector' && <span className="text-[11px] text-muted/60">板块精确过滤(开发中,当前等同全市场)</span>}
+          {draft.scope === 'sector' && (
+            <div className="flex items-center gap-1.5">
+              <select
+                value={draft.dimension ?? 'concept'}
+                onChange={e => setDraft(d => ({ ...d, dimension: e.target.value as MonitorRule['dimension'] }))}
+                className="h-7 rounded border border-border bg-base px-1.5 text-[11px] text-foreground"
+              >
+                {(options.data?.sector_dimensions ?? [{ key: 'concept', label: '概念' }, { key: 'industry', label: '行业' }]).map(d => (
+                  <option key={d.key} value={d.key}>{d.label}</option>
+                ))}
+              </select>
+              <input
+                value={draft.sector ?? ''}
+                onChange={e => setDraft(d => ({ ...d, sector: e.target.value || null }))}
+                placeholder="板块名 (如: 人工智能)"
+                className="h-7 w-40 rounded border border-border bg-base px-2 text-[11px] text-foreground focus:outline-none focus:border-accent/50"
+              />
+              <span className="text-[10px] text-muted/60">按 ths 概念/行业成分过滤 (需先在对应分析页获取数据)</span>
+            </div>
+          )}
         </div>
       </div>
+      )}
 
-      {/* 触发条件 (非 strategy) */}
-      {draft.type !== 'strategy' && (
+      {/* 触发条件 (非 strategy / sector) */}
+      {draft.type !== 'strategy' && draft.type !== 'sector' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-[11px] text-muted">触发条件</span>
@@ -354,6 +381,61 @@ export function RuleEditor({ rule, preset, simple, onClose, onSaved }: Props) {
           </div>
           <p className="text-[10px] leading-4 text-muted/70">
             策略监控自动评估策略的买卖信号。entry=买入信号,exit=卖出信号,both=两者都报。作用范围建议用「全市场」。
+          </p>
+        </div>
+      )}
+
+      {/* sector 类型: 维度 + 涨速阈值 + 附加条件 */}
+      {draft.type === 'sector' && (
+        <div className="space-y-2">
+          <span className="text-[11px] text-muted">板块异动条件</span>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+            <label className="space-y-1.5">
+              <span className="text-[10px] text-muted/70">板块维度</span>
+              <select
+                value={draft.dimension ?? 'concept'}
+                onChange={e => setDraft(d => ({ ...d, dimension: e.target.value as MonitorRule['dimension'] }))}
+                className="h-9 w-full rounded-btn border border-border bg-base px-3 text-xs text-foreground"
+              >
+                {(options.data?.sector_dimensions ?? [{ key: 'concept', label: '概念' }, { key: 'industry', label: '行业' }]).map(d => (
+                  <option key={d.key} value={d.key}>{d.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1.5">
+              <span className="text-[10px] text-muted/70">5分钟涨速 ≥ (%)</span>
+              <input
+                type="number"
+                value={draft.threshold != null ? +(draft.threshold * 100).toFixed(2) : ''}
+                onChange={e => setDraft(d => ({ ...d, threshold: (parseFloat(e.target.value) || 0) / 100 }))}
+                step="0.1" min={0}
+                placeholder="如 1"
+                className="h-9 w-full rounded-btn border border-border bg-base px-3 text-xs font-mono text-foreground"
+              />
+            </label>
+            <label className="space-y-1.5">
+              <span className="text-[10px] text-muted/70">板块涨停数 ≥</span>
+              <input
+                type="number"
+                value={draft.min_limit_up ?? 0}
+                onChange={e => setDraft(d => ({ ...d, min_limit_up: Math.max(0, parseInt(e.target.value) || 0) }))}
+                min={0}
+                className="h-9 w-full rounded-btn border border-border bg-base px-3 text-xs font-mono text-foreground"
+              />
+            </label>
+            <label className="space-y-1.5">
+              <span className="text-[10px] text-muted/70">只盯板块 (可选)</span>
+              <input
+                value={draft.sector ?? ''}
+                onChange={e => setDraft(d => ({ ...d, sector: e.target.value || null }))}
+                placeholder="留空=全部板块"
+                className="h-9 w-full rounded-btn border border-border bg-base px-3 text-xs text-foreground"
+              />
+            </label>
+          </div>
+          <p className="text-[10px] leading-4 text-muted/70">
+            盘中每轮行情按 ths 概念/行业聚合板块涨幅, 5 分钟涨速 ≥ 阈值即报警 (每板块独立冷却)。
+            需先在「概念分析 / 行业分析」页获取成分数据, 且开启实时行情。
           </p>
         </div>
       )}

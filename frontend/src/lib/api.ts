@@ -326,6 +326,25 @@ export interface SentimentLimitReview {
   rows: SentimentLimitReviewRow[]
 }
 
+// ===== 板块热度 =====
+export interface SectorHeatRow {
+  sector: string
+  count: number
+  avg_pct: number | null
+  up: number
+  limit_up: number
+  avg_vol_ratio: number | null
+  delta_5m: number | null      // 5 分钟涨速 (小数); 快照不足时为 null
+  top: { symbol: string; name: string | null; change_pct: number | null }[]
+}
+
+export interface SectorHeat {
+  as_of: string | null
+  dimension: 'concept' | 'industry'
+  rows: SectorHeatRow[]
+  mapping_ready?: boolean
+}
+
 export interface OverviewMarket {
   as_of: string | null
   quote_status: {
@@ -454,7 +473,7 @@ export interface MonitorRule {
   id: string
   name: string
   enabled: boolean
-  type: 'strategy' | 'signal' | 'price' | 'market' | 'ladder'
+  type: 'strategy' | 'signal' | 'price' | 'market' | 'ladder' | 'sector'
   scope: 'symbols' | 'all' | 'sector'
   symbols: string[]
   sector?: string | null
@@ -470,7 +489,10 @@ export interface MonitorRule {
   created_at?: string
   // ladder 专属: 封单监控
   metric?: 'sealed_vol' | 'sealed_amount'  // 量(手) / 额(元)
-  threshold?: number                        // 封单 <= 此值时报警
+  threshold?: number                        // ladder: 封单 <= 此值报警; sector: 5分钟涨速 >= 此值报警 (小数)
+  // sector 专属: 板块异动
+  dimension?: 'concept' | 'industry'
+  min_limit_up?: number                     // 板块内涨停数 ≥ 此值 (0=不限)
 }
 
 export interface MonitorRuleOptions {
@@ -479,6 +501,7 @@ export interface MonitorRuleOptions {
   custom_signals: { key: string; label: string }[]
   operators: string[]
   types: { key: string; label: string }[]
+  sector_dimensions?: { key: string; label: string }[]
   scopes: { key: string; label: string }[]
   logics: { key: string; label: string }[]
   severities: { key: string; label: string }[]
@@ -1155,6 +1178,8 @@ export const api = {
     request<SentimentHistory>(`/api/sentiment/history?days=${days}`),
   sentimentLimitReview: (limit = 60) =>
     request<SentimentLimitReview>(`/api/sentiment/limit-review?limit=${limit}`),
+  sectorHeat: (dimension: 'concept' | 'industry') =>
+    request<SectorHeat>(`/api/sectors/heat?dimension=${dimension}`),
 
   // 概念涨幅轮动矩阵: 每列(日期)各自把所有概念按当天涨幅从高到低排序
   rpsRotation: (days: number) =>

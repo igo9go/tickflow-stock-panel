@@ -78,6 +78,8 @@ const SOURCE_BADGE: Record<string, { label: string; cls: string }> = {
   signal:    { label: '信号',   cls: 'bg-accent/15 text-accent' },
   price:     { label: '价格',   cls: 'bg-emerald-400/15 text-emerald-400' },
   market:    { label: '异动',   cls: 'bg-purple-500/15 text-purple-400' },
+  ladder:    { label: '封单',   cls: 'bg-orange-400/15 text-orange-400' },
+  sector:    { label: '板块',   cls: 'bg-sky-400/15 text-sky-400' },
   new_entry: { label: '进入',   cls: 'bg-emerald-400/15 text-emerald-400' },
   dropped:   { label: '移出', cls: 'bg-danger/15 text-danger' },
 }

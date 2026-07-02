@@ -117,6 +117,8 @@ export function Sentiment() {
   const [previewSymbol, setPreviewSymbol] = useState<string | null>(null)
   const [previewName, setPreviewName] = useState<string | undefined>(undefined)
 
+  const [heatDim, setHeatDim] = useState<'concept' | 'industry'>('concept')
+
   const history = useQuery({
     queryKey: QK.sentimentHistory(days),
     queryFn: () => api.sentimentHistory(days),
@@ -124,6 +126,10 @@ export function Sentiment() {
   const review = useQuery({
     queryKey: QK.sentimentLimitReview,
     queryFn: () => api.sentimentLimitReview(60),
+  })
+  const heat = useQuery({
+    queryKey: QK.sectorHeat(heatDim),
+    queryFn: () => api.sectorHeat(heatDim),
   })
 
   const series: SentimentDay[] = history.data?.days ?? []
@@ -278,6 +284,83 @@ export function Sentiment() {
               <h2 className="mb-1 text-sm font-medium">打板赚钱效应</h2>
               <p className="mb-1 text-[11px] text-muted">昨日涨停股的今日平均涨幅 (打板溢价) · 昨日炸板股今日表现 · 连板晋级率</p>
               <Chart option={profitChart} height={240} />
+            </section>
+
+            {/* 板块热度 (概念/行业聚合 + 5分钟涨速) */}
+            <section className="rounded-card border border-border bg-surface/80 p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-sm font-medium">
+                  板块热度
+                  <span className="ml-2 text-[11px] font-normal text-muted">按涨幅排序 · 盘中显示 5 分钟涨速</span>
+                </h2>
+                <div className="flex items-center gap-1">
+                  {(['concept', 'industry'] as const).map(d => (
+                    <button
+                      key={d}
+                      onClick={() => setHeatDim(d)}
+                      className={cn(
+                        'rounded-md px-2 py-1 text-xs transition-colors',
+                        heatDim === d ? 'bg-accent/15 text-accent' : 'text-muted hover:text-foreground',
+                      )}
+                    >
+                      {d === 'concept' ? '概念' : '行业'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {heat.data && heat.data.mapping_ready === false ? (
+                <div className="py-6 text-center text-xs text-muted">
+                  尚未获取{heatDim === 'concept' ? '概念' : '行业'}成分数据 — 请先到「{heatDim === 'concept' ? '概念分析' : '行业分析'}」页点「获取数据」
+                </div>
+              ) : (heat.data?.rows?.length ?? 0) === 0 ? (
+                <div className="py-6 text-center text-xs text-muted">暂无板块数据</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-muted">
+                        <th className="px-2 py-1.5 text-left font-normal">板块</th>
+                        <th className="px-2 py-1.5 text-right font-normal">日内涨幅</th>
+                        <th className="px-2 py-1.5 text-right font-normal">5分钟涨速</th>
+                        <th className="px-2 py-1.5 text-right font-normal">上涨/家数</th>
+                        <th className="px-2 py-1.5 text-right font-normal">涨停</th>
+                        <th className="px-2 py-1.5 text-left font-normal">领涨</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(heat.data?.rows ?? []).slice(0, 20).map(r => (
+                        <tr key={r.sector} className="border-b border-border/40">
+                          <td className="px-2 py-1.5 font-medium">{r.sector}</td>
+                          <td className={cn('px-2 py-1.5 text-right tabular-nums', pctClass(r.avg_pct))}>
+                            {fmtPct(r.avg_pct, 2)}
+                          </td>
+                          <td className={cn('px-2 py-1.5 text-right tabular-nums', pctClass(r.delta_5m))}>
+                            {r.delta_5m != null ? fmtPct(r.delta_5m, 2) : '--'}
+                          </td>
+                          <td className="px-2 py-1.5 text-right tabular-nums text-secondary">
+                            {r.up}/{r.count}
+                          </td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">
+                            {r.limit_up > 0 ? <span className="text-bull">{r.limit_up}</span> : <span className="text-muted">0</span>}
+                          </td>
+                          <td className="px-2 py-1.5 text-secondary">
+                            {r.top.slice(0, 3).map(t => (
+                              <button
+                                key={t.symbol}
+                                onClick={() => { setPreviewSymbol(t.symbol); setPreviewName(t.name ?? undefined) }}
+                                className="mr-2 cursor-pointer hover:text-foreground"
+                              >
+                                {t.name ?? t.symbol}
+                                <span className={cn('ml-0.5', pctClass(t.change_pct))}>{fmtPct(t.change_pct, 1)}</span>
+                              </button>
+                            ))}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </section>
 
             {/* 昨日涨停今日表现 */}

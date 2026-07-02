@@ -747,6 +747,9 @@ class QuoteService:
                     eval_df = enriched_today
                     if engine.has_rule_type("ladder"):
                         eval_df = self._inject_sealed_vol(enriched_today, enriched_date)
+                    # 板块异动: 有 sector 规则时, 聚合板块热度并记录涨速快照
+                    if engine.has_rule_type("sector"):
+                        engine.set_sector_heat(self._build_sector_heat_snapshot(engine))
                     rule_events = engine.evaluate(eval_df)
                     if rule_events:
                         # 落盘到 alerts.jsonl
@@ -795,6 +798,25 @@ class QuoteService:
 
         except Exception as e:  # noqa: BLE001
             logger.warning("监控评估失败: %s", e)
+
+    def _build_sector_heat_snapshot(self, engine) -> dict[str, list[dict]]:
+        """为 sector 规则聚合板块热度 (按启用规则用到的维度), 并记录涨速快照。
+
+        失败静默返回空 dict (sector 规则本轮不触发, 不影响其他规则)。
+        """
+        heat: dict[str, list[dict]] = {}
+        try:
+            from app.services import sector_monitor
+            repo = self._app_state.repo
+            data_dir = repo.store.data_dir
+            for dim in engine.sector_dimensions_in_use():
+                result = sector_monitor.build_sector_heat(
+                    repo, data_dir, dim, record_snapshot=True,
+                )
+                heat[dim] = result.get("rows") or []
+        except Exception as e:  # noqa: BLE001
+            logger.debug("板块热度聚合失败 (sector 规则本轮不触发): %s", e)
+        return heat
 
     def _inject_sealed_vol(self, enriched_today: pl.DataFrame, enriched_date) -> pl.DataFrame:
         """从 depth_service 取封单量, 作为临时列 _sealed_vol 注入 enriched 副本。
@@ -856,6 +878,7 @@ class QuoteService:
             source_labels = {
                 "strategy": "策略", "signal": "信号",
                 "price": "价格", "market": "异动",
+                "ladder": "封单", "sector": "板块",
             }
             rules = engine.rules if engine is not None else {}
             pushed = 0
@@ -898,6 +921,7 @@ class QuoteService:
                 source_label = {
                     "strategy": "策略", "signal": "信号",
                     "price": "价格", "market": "异动",
+                    "ladder": "封单", "sector": "板块",
                 }.get(source, source or "通知")
 
                 name = ev.get("name") or ""

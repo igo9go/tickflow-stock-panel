@@ -53,6 +53,9 @@ class RuleModel(BaseModel):
     # ladder 专属 (连板梯队封单监控)
     metric: str = "sealed_vol"   # sealed_vol=封单量(手) | sealed_amount=封单额(元)
     threshold: float = 0         # 封单 <= 此值时报警 (原始单位: 量=手, 额=元)
+    # sector 专属 (板块异动): threshold 复用为 5 分钟涨速阈值 (小数, 0.01=1%)
+    dimension: str = "concept"   # concept=概念 | industry=行业
+    min_limit_up: int = 0        # 附加条件: 板块内涨停数 ≥ 此值 (0=不限)
 
 
 # ── 字段选项 ─────────────────────────────────────────────
@@ -95,6 +98,11 @@ def get_options(request: Request):
             {"key": "price", "label": "价格/涨跌"},
             {"key": "market", "label": "市场异动"},
             {"key": "strategy", "label": "策略监控"},
+            {"key": "sector", "label": "板块异动"},
+        ],
+        "sector_dimensions": [
+            {"key": "concept", "label": "概念"},
+            {"key": "industry", "label": "行业"},
         ],
         "scopes": [
             {"key": "symbols", "label": "指定股票"},

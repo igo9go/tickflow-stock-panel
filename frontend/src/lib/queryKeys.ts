@@ -80,6 +80,7 @@ export const QK = {
   // 市场情绪
   sentimentHistory:     (days: number) => ['sentiment-history', days] as const,
   sentimentLimitReview: ['sentiment-limit-review'] as const,
+  sectorHeat:           (dimension: string) => ['sector-heat', dimension] as const,
 } as const
 
 // ===== SSE 应该 invalidate 的 key 前缀列表 =====
@@ -93,4 +94,5 @@ export const SSE_INVALIDATE_PREFIXES = [
   'limit-ladder',
   'screener',
   'sentiment',
+  'sector-heat',
 ] as const

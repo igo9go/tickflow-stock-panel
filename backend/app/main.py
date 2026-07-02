@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
-from app.api import analysis, auth as auth_api, backtest, data, ext_data, financials, indices, intraday, kline, market_recap, monitor_rules, alerts, overview, pipeline, rps, screener, sentiment, settings as settings_api, signals, stock_analysis, strategy, watchlist
+from app.api import analysis, auth as auth_api, backtest, data, ext_data, financials, indices, intraday, kline, market_recap, monitor_rules, alerts, overview, pipeline, rps, screener, sectors, sentiment, settings as settings_api, signals, stock_analysis, strategy, watchlist
 from app.api.routes import router as core_router
 from app.config import settings
 from app.jobs import daily_pipeline
@@ -138,6 +138,11 @@ async def lifespan(app: FastAPI):
     monitor_engine = MonitorRuleEngine()
     monitor_engine.set_strategy_engine(strategy_engine)
     monitor_engine.set_data_dir(store.data_dir)
+    # 板块成分解析器: scope=sector 的规则按 ths 概念/行业成分过滤评估范围
+    from app.services import sector_monitor
+    monitor_engine.set_sector_resolver(
+        lambda dim, sec: sector_monitor.get_sector_members(store.data_dir, dim, sec)
+    )
     # 复用 ScreenerService 的历史窗口加载器 (三级缓存, 启动预计算命中 ~0ms),
     # 让声明 filter_history 的策略 (如反包) 也能在实时监控里跑选股 → 盘中触发通知。
     monitor_engine.set_history_loader(_screener_svc._load_enriched_history)
@@ -268,6 +273,7 @@ app.include_router(monitor_rules.router)
 app.include_router(alerts.router)
 app.include_router(rps.router)
 app.include_router(sentiment.router)
+app.include_router(sectors.router)
 
 
 # 能力门控异常 → 403(而非默认 500)
