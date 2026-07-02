@@ -76,6 +76,10 @@ export const QK = {
 
   // 概念涨幅轮动矩阵
   rpsRotation:          (days: number) => ['rps-rotation', days] as const,
+
+  // 市场情绪
+  sentimentHistory:     (days: number) => ['sentiment-history', days] as const,
+  sentimentLimitReview: ['sentiment-limit-review'] as const,
 } as const
 
 // ===== SSE 应该 invalidate 的 key 前缀列表 =====
@@ -88,4 +92,5 @@ export const SSE_INVALIDATE_PREFIXES = [
   'overview-market',
   'limit-ladder',
   'screener',
+  'sentiment',
 ] as const

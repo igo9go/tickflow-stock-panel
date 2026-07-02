@@ -283,6 +283,49 @@ export interface OverviewDimensionRankItem {
   } | null
 }
 
+// ===== 市场情绪 =====
+export interface SentimentDay {
+  date: string
+  total: number
+  up: number
+  down: number
+  limit_up: number
+  limit_down: number
+  broken: number
+  seal_rate: number          // 封板率 (小数)
+  max_boards: number
+  tier2_plus: number
+  amount: number | null
+  yl_avg_pct: number | null  // 昨日涨停今日均涨幅 (小数)
+  yl_median_pct: number | null
+  yl_count: number
+  yb_avg_pct: number | null  // 昨日炸板今日均涨幅 (小数)
+  promo_rate: number | null  // 晋级率 (小数)
+  emotion_score: number
+  emotion_label: string
+}
+
+export interface SentimentHistory {
+  days: SentimentDay[]
+  as_of: string | null
+}
+
+export interface SentimentLimitReviewRow {
+  symbol: string
+  name: string | null
+  boards: number
+  change_pct: number | null
+  close: number | null
+  amount: number | null
+  limit_up_today: boolean
+}
+
+export interface SentimentLimitReview {
+  as_of: string | null
+  prev_date: string | null
+  rows: SentimentLimitReviewRow[]
+}
+
 export interface OverviewMarket {
   as_of: string | null
   quote_status: {
@@ -1106,6 +1149,12 @@ export const api = {
   marketSnapshot: () =>
     request<{ as_of: string | null; rows: MarketSnapshotRow[] }>('/api/screener/market-snapshot'),
   overviewMarket: (asOf?: string) => request<OverviewMarket>(`/api/overview/market${asOf ? `?as_of=${asOf}` : ''}`),
+
+  // 市场情绪: 多日序列 + 昨日涨停今日表现
+  sentimentHistory: (days: number) =>
+    request<SentimentHistory>(`/api/sentiment/history?days=${days}`),
+  sentimentLimitReview: (limit = 60) =>
+    request<SentimentLimitReview>(`/api/sentiment/limit-review?limit=${limit}`),
 
   // 概念涨幅轮动矩阵: 每列(日期)各自把所有概念按当天涨幅从高到低排序
   rpsRotation: (days: number) =>

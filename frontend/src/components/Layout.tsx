@@ -43,6 +43,7 @@ import {
   CheckCircle2,
   BookOpenCheck,
   ExternalLink,
+  Thermometer,
   X,
 } from 'lucide-react'
 import { Logo } from './Logo'
@@ -70,6 +71,7 @@ const nav = [
   { to: '/backtest',   label: '回测',   icon: History },
   { to: '/stock-analysis',    label: '个股分析', icon: TrendingUp },
   { to: '/limit-ladder', label: '连板梯队', icon: Flame },
+  { to: '/sentiment', label: '市场情绪', icon: Thermometer },
   { to: '/concept-analysis', label: '概念分析', icon: Layers3 },
   { to: '/industry-analysis', label: '行业分析', icon: Landmark },
   { to: '/financials', label: '财务分析', icon: FileText },
