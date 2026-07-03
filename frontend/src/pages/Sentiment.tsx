@@ -163,7 +163,7 @@ export function Sentiment() {
       { name: '跌停', type: 'bar', data: series.map(d => d.limit_down), itemStyle: { color: C.bear, opacity: 0.7 }, barMaxWidth: 14 },
       {
         name: '情绪分', type: 'line', yAxisIndex: 1, data: series.map(d => d.emotion_score),
-        smooth: true, symbol: 'none', lineStyle: { color: C.amber, width: 2 },
+        smooth: true, symbol: 'none', lineStyle: { color: C.amber, width: 2 }, itemStyle: { color: C.amber },
       },
     ],
   }), [dates, series, ct])
@@ -180,18 +180,18 @@ export function Sentiment() {
       {
         name: '昨涨停今日溢价', type: 'line',
         data: series.map(d => d.yl_avg_pct != null ? +(d.yl_avg_pct * 100).toFixed(2) : null),
-        smooth: true, symbol: 'none', lineStyle: { color: C.bull, width: 2 },
+        smooth: true, symbol: 'none', lineStyle: { color: C.bull, width: 2 }, itemStyle: { color: C.bull },
         areaStyle: { color: 'rgba(240,68,56,0.08)' },
       },
       {
         name: '昨炸板今日表现', type: 'line',
         data: series.map(d => d.yb_avg_pct != null ? +(d.yb_avg_pct * 100).toFixed(2) : null),
-        smooth: true, symbol: 'none', lineStyle: { color: C.gray, width: 1.5, type: 'dashed' },
+        smooth: true, symbol: 'none', lineStyle: { color: C.gray, width: 1.5, type: 'dashed' }, itemStyle: { color: C.gray },
       },
       {
         name: '晋级率', type: 'line',
         data: series.map(d => d.promo_rate != null ? +(d.promo_rate * 100).toFixed(1) : null),
-        smooth: true, symbol: 'none', lineStyle: { color: C.accent, width: 1.5 },
+        smooth: true, symbol: 'none', lineStyle: { color: C.accent, width: 1.5 }, itemStyle: { color: C.accent },
       },
     ],
   }), [dates, series, ct])
