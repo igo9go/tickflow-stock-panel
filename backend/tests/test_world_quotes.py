@@ -5,7 +5,6 @@ import httpx
 
 from app.services import world_quotes
 
-
 _SAMPLE_GBK = (
     'var hq_str_int_dji="道琼斯,46247.29,299.97,0.65";\n'
     'var hq_str_int_nasdaq="纳斯达克,22484.07,99.37,0.44";\n'

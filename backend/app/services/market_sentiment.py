@@ -20,7 +20,7 @@ from __future__ import annotations
 import logging
 import math
 import time
-from datetime import date, timedelta
+from datetime import timedelta
 
 import polars as pl
 

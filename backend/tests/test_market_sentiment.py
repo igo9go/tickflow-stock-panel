@@ -9,7 +9,7 @@ from app.services import market_sentiment
 
 
 class _StubRepo:
-    """桩 repo: 两个交易日 × 4 只股票。
+    """桩 repo: 两个交易日 x 4 只股票。
 
     D1 (2026-07-01):
       A 涨停(1板)  B 涨停(2板)  C 炸板  D 普通上涨
