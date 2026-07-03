@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
-from app.api import analysis, auth as auth_api, backtest, data, ext_data, financials, indices, intraday, kline, market_recap, monitor_rules, alerts, overview, pipeline, rps, screener, sectors, sentiment, settings as settings_api, signals, stock_analysis, strategy, watchlist
+from app.api import analysis, auth as auth_api, backtest, data, ext_data, financials, indices, intraday, kline, market_recap, monitor_rules, alerts, news, overview, pipeline, rps, screener, sectors, sentiment, settings as settings_api, signals, stock_analysis, strategy, watchlist
 from app.api.routes import router as core_router
 from app.config import settings
 from app.jobs import daily_pipeline
@@ -91,6 +91,16 @@ async def lifespan(app: FastAPI):
         depth_service.start_polling()
     except Exception as e:  # noqa: BLE001
         logger.warning("depth_service init failed: %s", e)
+
+    # 7x24 新闻快讯 (默认关闭, 用户在快讯页开启)
+    from app.services.news_feed import news_service
+    news_service.set_repo(repo)
+    news_service.set_quote_service(qs)
+    app.state.news_service = news_service
+    try:
+        news_service.boot_check()
+    except Exception as e:  # noqa: BLE001
+        logger.warning("news service init failed: %s", e)
 
     # 扩展数据定时拉取
     from app.services.ext_pull import pull_scheduler
@@ -182,6 +192,9 @@ async def lifespan(app: FastAPI):
     dsvc = getattr(app.state, "depth_service", None)
     if dsvc:
         dsvc.stop_polling()
+    nsvc = getattr(app.state, "news_service", None)
+    if nsvc and nsvc.running:
+        nsvc.stop()
     logger.info("shutdown")
 
 
@@ -274,6 +287,7 @@ app.include_router(alerts.router)
 app.include_router(rps.router)
 app.include_router(sentiment.router)
 app.include_router(sectors.router)
+app.include_router(news.router)
 
 
 # 能力门控异常 → 403(而非默认 500)

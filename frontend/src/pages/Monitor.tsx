@@ -16,7 +16,7 @@ import { StockPreviewDialog } from '@/components/StockPreviewDialog'
 
 const TYPE_LABEL: Record<string, string> = {
   signal: '个股信号', price: '价格/涨跌', market: '市场异动', strategy: '策略监控',
-  ladder: '封单监控', sector: '板块异动',
+  ladder: '封单监控', sector: '板块异动', news: '新闻',
 }
 
 /** 严重级别 → 左侧色条 + 图标 */

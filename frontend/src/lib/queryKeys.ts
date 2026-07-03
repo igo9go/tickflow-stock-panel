@@ -81,6 +81,9 @@ export const QK = {
   sentimentHistory:     (days: number) => ['sentiment-history', days] as const,
   sentimentLimitReview: ['sentiment-limit-review'] as const,
   sectorHeat:           (dimension: string) => ['sector-heat', dimension] as const,
+
+  // 7x24 新闻快讯
+  newsList:             (filter: string) => ['news-list', filter] as const,
 } as const
 
 // ===== SSE 应该 invalidate 的 key 前缀列表 =====

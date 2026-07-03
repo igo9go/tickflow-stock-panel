@@ -17,6 +17,7 @@ import { StockAnalysis } from './pages/StockAnalysis'
 import { Review } from './pages/Review'
 import { LimitUpLadder } from './pages/LimitUpLadder'
 import { Sentiment } from './pages/Sentiment'
+import { News } from './pages/News'
 import { Branding } from './pages/Branding'
 import { Settings } from './pages/Settings'
 import { Indices } from './pages/Indices'
@@ -80,6 +81,7 @@ export const router = createBrowserRouter([
       { path: 'trading', element: <Trading /> },
       { path: 'limit-ladder', element: <LimitUpLadder /> },
       { path: 'sentiment', element: <Sentiment /> },
+      { path: 'news', element: <News /> },
       { path: 'indices', element: <Indices /> },
       { path: 'branding', element: <Branding /> },
       { path: 'settings', element: <Settings /> },

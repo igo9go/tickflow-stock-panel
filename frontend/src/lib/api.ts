@@ -326,6 +326,32 @@ export interface SentimentLimitReview {
   rows: SentimentLimitReviewRow[]
 }
 
+// ===== 7x24 新闻快讯 =====
+export interface NewsItem {
+  id: string
+  ts: number
+  title: string
+  content: string
+  source: string
+  sentiment?: 'pos' | 'neu' | 'neg'
+  strength?: number
+  tags?: string[]
+  matched_symbols?: string[]
+}
+
+export interface NewsStatus {
+  enabled: boolean
+  running: boolean
+  alert_watchlist: boolean
+  ai_enabled: boolean
+  last_fetch_ms: number | null
+  last_error: string | null
+}
+
+export interface NewsList extends NewsStatus {
+  items: NewsItem[]
+}
+
 // ===== 板块热度 =====
 export interface SectorHeatRow {
   sector: string
@@ -1180,6 +1206,19 @@ export const api = {
     request<SentimentLimitReview>(`/api/sentiment/limit-review?limit=${limit}`),
   sectorHeat: (dimension: 'concept' | 'industry') =>
     request<SectorHeat>(`/api/sectors/heat?dimension=${dimension}`),
+
+  // 7x24 新闻快讯
+  newsList: (params: { limit?: number; sentiment?: 'pos' | 'neu' | 'neg'; watchlistOnly?: boolean } = {}) => {
+    const q = new URLSearchParams()
+    if (params.limit) q.set('limit', String(params.limit))
+    if (params.sentiment) q.set('sentiment', params.sentiment)
+    if (params.watchlistOnly) q.set('watchlist_only', 'true')
+    const qs = q.toString()
+    return request<NewsList>(`/api/news${qs ? `?${qs}` : ''}`)
+  },
+  newsRefresh: () => request<NewsStatus & { added: number }>('/api/news/refresh', { method: 'POST' }),
+  newsConfig: (cfg: { enabled?: boolean; alert_watchlist?: boolean }) =>
+    request<NewsStatus>('/api/news/config', { method: 'PUT', body: JSON.stringify(cfg) }),
 
   // 概念涨幅轮动矩阵: 每列(日期)各自把所有概念按当天涨幅从高到低排序
   rpsRotation: (days: number) =>
