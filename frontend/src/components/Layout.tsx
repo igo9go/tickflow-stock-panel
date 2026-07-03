@@ -45,6 +45,7 @@ import {
   ExternalLink,
   Thermometer,
   Newspaper,
+  Globe,
   X,
 } from 'lucide-react'
 import { Logo } from './Logo'
@@ -74,6 +75,7 @@ const nav = [
   { to: '/limit-ladder', label: '连板梯队', icon: Flame },
   { to: '/sentiment', label: '市场情绪', icon: Thermometer },
   { to: '/news', label: '快讯', icon: Newspaper },
+  { to: '/global', label: '全球市场', icon: Globe },
   { to: '/concept-analysis', label: '概念分析', icon: Layers3 },
   { to: '/industry-analysis', label: '行业分析', icon: Landmark },
   { to: '/financials', label: '财务分析', icon: FileText },

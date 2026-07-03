@@ -38,6 +38,7 @@ const BUILTIN_PAGES: NavEntry[] = [
   { id: '/limit-ladder', label: '连板梯队', type: 'builtin', visible: true },
   { id: '/sentiment', label: '市场情绪', type: 'builtin', visible: true },
   { id: '/news', label: '快讯', type: 'builtin', visible: true },
+  { id: '/global', label: '全球市场', type: 'builtin', visible: true },
   { id: '/concept-analysis', label: '概念分析', type: 'builtin', visible: true },
   { id: '/industry-analysis', label: '行业分析', type: 'builtin', visible: true },
   { id: '/stock-analysis', label: '个股分析', type: 'builtin', visible: true },

@@ -18,6 +18,7 @@ import { Review } from './pages/Review'
 import { LimitUpLadder } from './pages/LimitUpLadder'
 import { Sentiment } from './pages/Sentiment'
 import { News } from './pages/News'
+import { Global } from './pages/Global'
 import { Branding } from './pages/Branding'
 import { Settings } from './pages/Settings'
 import { Indices } from './pages/Indices'
@@ -82,6 +83,7 @@ export const router = createBrowserRouter([
       { path: 'limit-ladder', element: <LimitUpLadder /> },
       { path: 'sentiment', element: <Sentiment /> },
       { path: 'news', element: <News /> },
+      { path: 'global', element: <Global /> },
       { path: 'indices', element: <Indices /> },
       { path: 'branding', element: <Branding /> },
       { path: 'settings', element: <Settings /> },

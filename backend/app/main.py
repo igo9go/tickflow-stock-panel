@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
-from app.api import analysis, auth as auth_api, backtest, data, ext_data, financials, indices, intraday, kline, market_recap, monitor_rules, alerts, news, overview, pipeline, rps, screener, sectors, sentiment, settings as settings_api, signals, stock_analysis, strategy, watchlist
+from app.api import analysis, auth as auth_api, backtest, data, ext_data, financials, indices, intraday, kline, market_recap, monitor_rules, alerts, news, overview, pipeline, rps, screener, sectors, sentiment, settings as settings_api, signals, stock_analysis, strategy, watchlist, world
 from app.api.routes import router as core_router
 from app.config import settings
 from app.jobs import daily_pipeline
@@ -288,6 +288,7 @@ app.include_router(rps.router)
 app.include_router(sentiment.router)
 app.include_router(sectors.router)
 app.include_router(news.router)
+app.include_router(world.router)
 
 
 # 能力门控异常 → 403(而非默认 500)

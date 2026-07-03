@@ -84,6 +84,9 @@ export const QK = {
 
   // 7x24 新闻快讯
   newsList:             (filter: string) => ['news-list', filter] as const,
+
+  // 全球市场行情
+  worldQuotes:          ['world-quotes'] as const,
 } as const
 
 // ===== SSE 应该 invalidate 的 key 前缀列表 =====

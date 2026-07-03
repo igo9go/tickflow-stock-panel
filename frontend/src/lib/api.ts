@@ -326,6 +326,23 @@ export interface SentimentLimitReview {
   rows: SentimentLimitReviewRow[]
 }
 
+// ===== 全球市场行情 =====
+export interface WorldQuoteRow {
+  code: string
+  name: string
+  region: 'us' | 'asia' | 'cn'
+  price: number
+  change_amount: number | null
+  change_pct: number | null   // 小数 (0.012 = +1.2%)
+}
+
+export interface WorldQuotes {
+  rows: WorldQuoteRow[]
+  updated_at: number | null
+  stale: boolean
+  error: string | null
+}
+
 // ===== 7x24 新闻快讯 =====
 export interface NewsItem {
   id: string
@@ -1219,6 +1236,9 @@ export const api = {
   newsRefresh: () => request<NewsStatus & { added: number }>('/api/news/refresh', { method: 'POST' }),
   newsConfig: (cfg: { enabled?: boolean; alert_watchlist?: boolean }) =>
     request<NewsStatus>('/api/news/config', { method: 'PUT', body: JSON.stringify(cfg) }),
+
+  // 全球市场行情
+  worldQuotes: () => request<WorldQuotes>('/api/world/quotes'),
 
   // 概念涨幅轮动矩阵: 每列(日期)各自把所有概念按当天涨幅从高到低排序
   rpsRotation: (days: number) =>
