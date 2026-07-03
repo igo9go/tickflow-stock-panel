@@ -27,11 +27,14 @@ _REFERER = "https://finance.sina.com.cn"
 _CACHE_TTL = 60.0
 
 # 展示的指数清单 (region: us=美股, asia=亚太, cn=中国相关)
+# ⚠️ 代码选择有讲究: int_dji/int_nasdaq/int_sp500/int_nikkei 是**冻结的旧数据**
+#    (实测落后真实值 10%+), 美股必须用 gb_ 系列, 日经用 znb_NKY;
+#    int_hangseng 与 rt_hkHSI 实测一致 (活数据), 可用。
 INDEX_DEFS: list[dict] = [
-    {"code": "dji",      "sina": "int_dji",      "name": "道琼斯",     "region": "us"},
-    {"code": "nasdaq",   "sina": "int_nasdaq",   "name": "纳斯达克",   "region": "us"},
-    {"code": "sp500",    "sina": "int_sp500",    "name": "标普500",    "region": "us"},
-    {"code": "nikkei",   "sina": "int_nikkei",   "name": "日经225",    "region": "asia"},
+    {"code": "dji",      "sina": "gb_dji",       "name": "道琼斯",     "region": "us"},
+    {"code": "nasdaq",   "sina": "gb_ixic",      "name": "纳斯达克",   "region": "us"},
+    {"code": "sp500",    "sina": "gb_inx",       "name": "标普500",    "region": "us"},
+    {"code": "nikkei",   "sina": "znb_NKY",      "name": "日经225",    "region": "asia"},
     {"code": "kospi",    "sina": "znb_KOSPI",    "name": "韩国KOSPI",  "region": "asia"},
     {"code": "hangseng", "sina": "int_hangseng", "name": "恒生指数",   "region": "cn"},
     # A50 期货 (新加坡, 接近 24h 交易) — A股盘前情绪最直接的参考
@@ -46,11 +49,25 @@ _LINE_RE = re.compile(r'hq_str_([A-Za-z0-9_]+)="([^"]*)"')
 
 
 def _parse_int_fields(fields: list[str]) -> tuple[float | None, float | None, float | None]:
-    """int_ 系列: 名称,现价,涨跌额,涨跌幅(%)。返回 (price, change_amount, change_pct小数)。"""
+    """int_/znb_ 系列: 名称,现价,涨跌额,涨跌幅(%)。返回 (price, change_amount, change_pct小数)。"""
     try:
         price = float(fields[1])
         amount = float(fields[2])
         pct = float(fields[3]) / 100
+        return price, amount, pct
+    except (IndexError, ValueError):
+        return None, None, None
+
+
+def _parse_gb_fields(fields: list[str]) -> tuple[float | None, float | None, float | None]:
+    """gb_ 系列 (美股实时): 名称,现价,涨跌幅(%),时间,涨跌额,开盘,...。
+
+    注意与 int_ 的字段顺序不同: [2] 是涨跌幅, [4] 才是涨跌额。
+    """
+    try:
+        price = float(fields[1])
+        pct = float(fields[2]) / 100
+        amount = float(fields[4])
         return price, amount, pct
     except (IndexError, ValueError):
         return None, None, None
@@ -89,6 +106,8 @@ def _fetch() -> list[dict]:
             continue
         if d["sina"].startswith("hf_"):
             price, amount, pct = _parse_hf_fields(fields)
+        elif d["sina"].startswith("gb_"):
+            price, amount, pct = _parse_gb_fields(fields)
         else:
             price, amount, pct = _parse_int_fields(fields)
         if price is None:
