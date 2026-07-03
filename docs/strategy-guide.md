@@ -22,6 +22,8 @@
 - 自定义策略: `data/strategies/custom/`，建议文件名和 ID 使用 `custom_时间戳`
 - AI 生成策略: `data/strategies/ai/`，文件名和 ID 使用 `ai_时间戳`
 
+> ⚠️ **铁律**：AI/自定义生成的策略**只能**放入 `data/strategies/ai/` 或 `data/strategies/custom/`。严禁放入 `backend/app/strategy/builtin/`（内置策略目录，仅项目维护者可改），严禁借策略定制功能创建多个文件或修改任何项目源代码。
+
 引擎启动时自动扫描三个目录；修改/新增文件后调 `POST /api/strategy/reload`
 (或在策略页刷新) 热加载，无需重启服务。同 ID 后扫描到的会覆盖先扫描到的。
 

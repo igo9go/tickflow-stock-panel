@@ -1,6 +1,6 @@
 """AI 策略生成器 — 读取策略开发文档 + 调用 LLM 生成策略代码。
 
-职责: 接收用户自然语言描述 → 读取 docs/strategy-guide.md → 调用 LLM → 返回策略代码。
+职责: 接收用户自然语言描述 → 读取 prompts/strategy-guide.md → 调用 LLM → 返回策略代码。
 不知道: 引擎内部、API、前端、配置持久化、回测。
 """
 from __future__ import annotations
@@ -13,14 +13,16 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-# 策略开发文档路径
-GUIDE_PATH = Path(__file__).resolve().parent.parent.parent.parent / "docs" / "strategy-guide.md"
+# 策略开发文档路径（随 backend/app 打包进 Docker，避免 .dockerignore 排除 docs/ 导致运行时缺失）
+GUIDE_PATH = Path(__file__).resolve().parent / "prompts" / "strategy-guide.md"
 
 _SYSTEM_PREFIX = """你是A股量化策略设计专家。根据用户描述的需求，参考下方的《策略开发指南》生成一个完整的策略Python文件。
 
-核心约束:
-- 只创建这一个 .py 文件，不要修改任何现有文件，不要跨文件引用
-- 只 import polars as pl，不 import 其他模块
+文件与范围铁律（不可违反）:
+1. 只创建这一个策略文件：只生成一个 .py 文件，绝不创建多文件、不拆分模块、不跨文件引用
+2. 绝不触碰项目源码：不要写任何会修改 backend/、docs/、frontend/ 等现有文件的代码；不要 import os/sys/pathlib 等文件系统模块
+3. 不得放入内置策略目录：AI 生成的策略只属于 data/strategies/ai/，文件名/ID 用 ai_ 前缀；内置目录 backend/app/strategy/builtin/ 由项目维护，AI 不得染指
+4. 只 import polars as pl，不 import 其他模块
 
 要求:
 1. 用户可能调整的策略阈值通过 META["params"] 暴露；公式常数、固定窗口边界、布尔开关不必强行参数化
