@@ -13,16 +13,15 @@ import { PageHeader } from '@/components/PageHeader'
 import { EmptyState } from '@/components/EmptyState'
 import { StockPreviewDialog } from '@/components/StockPreviewDialog'
 import { cn } from '@/lib/cn'
+import { useChartTheme, type ChartTheme } from '@/lib/theme'
 
-// 与 EChartsIntraday 的暗色主题对齐 (A股红涨绿跌)
+// 序列颜色 (A股红涨绿跌, 双主题通用); 画布轴/网格/tooltip 主题相关色走 useChartTheme
 const C = {
   bull: '#F04438',
   bear: '#12B76A',
   accent: '#3B82F6',
   amber: '#F59E0B',
   gray: '#71717A',
-  text: '#A1A1AA',
-  grid: 'rgba(255,255,255,0.06)',
 }
 
 const DAY_OPTIONS = [20, 30, 60] as const
@@ -46,7 +45,7 @@ function pctClass(v: number | null | undefined) {
 function emotionColor(score: number) {
   if (score >= 70) return C.bull
   if (score >= 55) return C.amber
-  if (score >= 45) return C.text
+  if (score >= 45) return C.gray  // 震荡: 中性灰, 双主题通用
   if (score >= 30) return C.accent
   return C.bear
 }
@@ -92,23 +91,23 @@ function Chart({ option, height = 260 }: { option: EChartsOption; height?: numbe
   return <div ref={ref} style={{ height }} />
 }
 
-function baseAxis(dates: string[]) {
+function baseAxis(dates: string[], ct: ChartTheme) {
   return {
     xAxis: {
       type: 'category' as const,
       data: dates,
-      axisLabel: { color: C.text, fontSize: 10 },
-      axisLine: { lineStyle: { color: C.grid } },
+      axisLabel: { color: ct.text, fontSize: 10 },
+      axisLine: { lineStyle: { color: ct.grid } },
       axisTick: { show: false },
     },
     tooltip: {
       trigger: 'axis' as const,
-      backgroundColor: 'rgba(24,24,27,0.95)',
-      borderColor: 'rgba(255,255,255,0.1)',
-      textStyle: { color: '#E4E4E7', fontSize: 11 },
+      backgroundColor: ct.tooltipBg,
+      borderColor: ct.tooltipBorder,
+      textStyle: { color: ct.tooltipText, fontSize: 11 },
     },
     grid: { left: 44, right: 44, top: 30, bottom: 24 },
-    legend: { textStyle: { color: C.text, fontSize: 11 }, top: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 6 },
+    legend: { textStyle: { color: ct.text, fontSize: 11 }, top: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 6 },
   }
 }
 
@@ -118,6 +117,7 @@ export function Sentiment() {
   const [previewName, setPreviewName] = useState<string | undefined>(undefined)
 
   const [heatDim, setHeatDim] = useState<'concept' | 'industry'>('concept')
+  const ct = useChartTheme()
 
   const history = useQuery({
     queryKey: QK.sentimentHistory(days),
@@ -138,22 +138,22 @@ export function Sentiment() {
 
   // 图1: 涨停/炸板 (柱) + 情绪分 (线, 右轴 0-100)
   const limitChart = useMemo<EChartsOption>(() => ({
-    ...baseAxis(dates),
+    ...baseAxis(dates, ct),
     yAxis: [
       {
         type: 'value',
         name: '家数',
-        nameTextStyle: { color: C.text, fontSize: 10 },
-        axisLabel: { color: C.text, fontSize: 10 },
-        splitLine: { lineStyle: { color: C.grid } },
+        nameTextStyle: { color: ct.text, fontSize: 10 },
+        axisLabel: { color: ct.text, fontSize: 10 },
+        splitLine: { lineStyle: { color: ct.grid } },
       },
       {
         type: 'value',
         min: 0,
         max: 100,
         name: '情绪分',
-        nameTextStyle: { color: C.text, fontSize: 10 },
-        axisLabel: { color: C.text, fontSize: 10 },
+        nameTextStyle: { color: ct.text, fontSize: 10 },
+        axisLabel: { color: ct.text, fontSize: 10 },
         splitLine: { show: false },
       },
     ],
@@ -166,15 +166,15 @@ export function Sentiment() {
         smooth: true, symbol: 'none', lineStyle: { color: C.amber, width: 2 },
       },
     ],
-  }), [dates, series])
+  }), [dates, series, ct])
 
   // 图2: 赚钱效应 — 昨涨停溢价% / 昨炸板表现% / 晋级率%
   const profitChart = useMemo<EChartsOption>(() => ({
-    ...baseAxis(dates),
+    ...baseAxis(dates, ct),
     yAxis: [{
       type: 'value',
-      axisLabel: { color: C.text, fontSize: 10, formatter: '{value}%' },
-      splitLine: { lineStyle: { color: C.grid } },
+      axisLabel: { color: ct.text, fontSize: 10, formatter: '{value}%' },
+      splitLine: { lineStyle: { color: ct.grid } },
     }],
     series: [
       {
@@ -194,7 +194,7 @@ export function Sentiment() {
         smooth: true, symbol: 'none', lineStyle: { color: C.accent, width: 1.5 },
       },
     ],
-  }), [dates, series])
+  }), [dates, series, ct])
 
   const loading = history.isLoading
   const empty = !loading && series.length === 0
